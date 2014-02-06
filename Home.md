@@ -1,16 +1,18 @@
-Fabricator is a library that combines dynamic component management with configuration driven DI.  It is useful when creating a library of components that can have varying implementations.  In addition, Fabricator is geared towards a coding style that uses the Builder pattern.  In using the builder pattern it is easier to use code directly (not just through configuration), especially in unit tests, but also provides an established convention to inject dependencies and configurations. 
+Fabricator is a library that combines dynamic component management with configuration driven dependency injection.  It is useful when creating a library of components (ex. DB Client, Messaging Client, HTTP client, etc..) that can have different implementations and the components are specified and wired using a configuration file.  More importantly these components may be added at runtime.  Most dependency injection frameworks focus more on static configurations that are defined when an application bootstrap and do not deal well with dynamically creating components at runtime.  Fabricator allows for dynamic component creation using the static bindings of dependency injection to define the component types and their implementations.
+
+Fabricator is geared towards a coding style that uses the Builder pattern.  In using the builder pattern it is easier to use code directly (not just through configuration), especially in unit tests.
 
 Note the all the examples here assume Guice is used as the DI library.  At the time of this writing Guice is the only DI supported by Fabricator but others may be added with little effort. 
 
 ## Builder Pattern
 
-Fabricator builds (pun intended) on code that uses the Builder pattern.  The builder pattern offers several useful features,
+Fabricator builds on code that uses the Builder pattern.  The builder pattern offers several useful features,
 1.  'Fluent' style object construction
 2.  Default values
 3.  No confusing constructors with lots of arguments.
 4.  Real objects can have final fields
 
-Example of how an object is constructed with DI,
+Example of how an object is constructed with a builder,
 ```java
 DbClient client = FooDbClient.builder()
     .withTimeout(1000)
@@ -68,9 +70,13 @@ mydb.db_client.type=foo
 mydb.db_client.readTimeout=1000
 ```
 
-Note that once the type 'foo' has been determined all other properties will map directly to any properties of the FooDbClient.Builder class.  This makes it possible to avoid having a single huge configuration class with confusing and conflicting configuration options because they apply to different implementations. 
+Note that the first line indicates that 'mydb' id is a type of 'db_client' implemented by the 'foo' implementation of 'db_client'.  
 
-The configuration source to use is specified by installing a Guice module,
+Note that once the type 'foo' has been determined all other properties will map directly to any properties of the FooDbClient.Builder class.  This helps to greatly simplify configuration code in that relevant configuration options reside with the implementation rather than a single large configuration interface with confusing and conflicting configuration options that apply to different implementations. 
+
+The core configuration source to use is specified by installing a Guice module.
+
+To use Archaius,
 
 ```java
 Guice.createInjector(
@@ -89,7 +95,7 @@ Guice.createInjector(
 ```
 
 ## Component Manager
-The component manager holds all instances created via fabricator and provides lifecycle management for these objects.  When using DI the component manager is injectable and can be used as follows,
+The component manager holds all instances created by fabricator and provides lifecycle management for these objects.  When using DI the component manager is injectable and can be used as follows,
 
 ```java
 public class SomeService {
@@ -100,7 +106,7 @@ public class SomeService {
 }
 ```
 
-Alternatively, if a named binding was provided in a Guice module a component may be injected as follows,
+Alternatively, if a named binding was provided in a Guice module a component may be injected directly as follows,
 
 ```java
 public class SomeService {
@@ -110,7 +116,7 @@ public class SomeService {
 }
 ```
 
-To enable a component type to be managed by fabricator install the following Guice module
+To enable a component type to be managed by fabricator one must install a Guice module as follows,
 
 ```java
 Guice.createInjector(
@@ -121,9 +127,9 @@ Guice.createInjector(
 ```
 
 ## Dependency injection
-Fabricator uses DI in two ways.  The first, delegates construction of instances to DI but falls back to newInstance() when not using DI.  The DI framework is expected to inject all existing bindings as well as any JIT bindings for which a default implementation exists.  For many frameworks this may only work for methods annotated with @Inject.
+Fabricator uses DI in two ways.  The first, delegates construction of instances to DI (but falls back to newInstance() when not using DI).  The DI framework is expected to inject all existing bindings as well as any JIT bindings for which a default implementation exists.  For many DI frameworks this may only work for methods annotated with @Inject.
 
-The second use is to link any configuration with static bindings or dynamic resources managed by other component managers.  This is a very powerful feature as it allows policy driven components or components with named dependencies on other types of components to be customized via configuration or using DI bindings without having to modify any library code.
+The second use is to link any configuration with static DI bindings or dynamic resources managed by other component managers.  This is a very powerful feature as it allows policy driven components or components with named dependencies on other types of components to be customized via configuration or using DI bindings without having to modify any library code.
 
 To illustrate this lets look at the example of a configurable backoff policy.
 
@@ -148,7 +154,7 @@ public interface Backoff {
 }
 ```
 
-Concrete backoff types are expected to be implemented as the builder pattern as well.
+Concrete backoff types are expected to be implemented using the builder pattern as well.
 
 ```java
 @TypeImplementation("fixed")
@@ -180,7 +186,7 @@ public class ExpBackoff implements Backoff {
 A backoff object may be injected using one of several mechanisms,
 
 ### Embedded object 
-The first case illustrates how a new object may be constructed in place.  There is no DI here.
+The first case illustrates how a new object may be constructed in place with DI. 
 
 ```java
 mydb.db_client.backoff.type=exp
@@ -199,7 +205,7 @@ DbClient client = FooDbClient.builder()
 ```
 
 ### Singleton binding
-This is not very useful here since it would mean there is only 1 backoff policy,
+This is not very useful for this particular example since it would mean there is only 1 backoff policy,
 
 ```java
 bind(Backoff.class).to(ExpBackoff.class);
@@ -234,7 +240,8 @@ bindings.addBinding("default").toInstance(ExpBackoff.builder()
 ```
 
 ## Dynamic property binding
- TBD
+
+Fabricator can inject dynamically changing properties simplify by having the withProperty method accept a Supplier or ListenableSupplier.
 
 ## Future features
 ### Multiple configuration bindings
