@@ -61,7 +61,12 @@ public interface DbClient {
 
 ## Configuration binding
 Fabricator at its core provides very robust configuration binding.  Each application is expected to have a single core configuration source from which all component configurations are extracted during the binding process.  Fabricator currently supports property based (including Archaius) core configuration as well as JSON based runtime configuration (more details about this later).  Any number of other core configuration types, such as JSON or YAML, may be implemented with little effort.  By default fabricator will bind to properties using the following naming convention,
-${component_id}.${component_type}.  For example, a DbClient named 'mydb' will have property prefix: 'mydb.db_client.'
+${component_id}.${component_type}.  For example, a DbClient named 'mydb' will have properties,
+
+```java
+mydb.db_client.type=foo
+mydb.db_client.readTimeout=1000
+```
 
 The configuration source to use is specified by installing a Guice module,
 
@@ -176,9 +181,9 @@ A backoff object may be injected using one of several mechanisms,
 The first case illustrates how a new object may be constructed in place.  There is no DI here.
 
 ```java
-foo.db_client.backoff.type=exp
-foo.db_client.backoff.delay=1000
-foo.db_client.backoff.maxDelay=10000
+mydb.db_client.backoff.type=exp
+mydb.db_client.backoff.delay=1000
+mydb.db_client.backoff.maxDelay=10000
 ```
 
 This would be equivalent to writing the code
@@ -201,7 +206,7 @@ bind(Backoff.class).to(ExpBackoff.class);
 ### Named static bindings
 
 ```java
-foo.db_client.backoff.default
+mydb.db_client.backoff.default
 ```
 
 ```java
@@ -215,7 +220,7 @@ bind(Backoff.class).annotatedWith(Names.named("default")).toInstance(ExpBackoff.
 MapBinder is very similar to named bindings,
 
 ```
-foo.db_client.backoff.default
+mydb.db_client.backoff.default
 ```
 
 ```java
@@ -226,4 +231,9 @@ bindings.addBinding("default").toInstance(ExpBackoff.builder()
         .build())
 ```
 
-## Dynamic configuration binding
+## Dynamic property binding
+ TBD
+
+## Future features
+### Multiple configuration bindings
+The idea here is to easily allow for an object to be configured using multiple passes of bindings from different configuration sources.  For example, have default configuration applied from prefix 'default.db_client.' and then the read configuration from 'mydb.db_client
