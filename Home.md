@@ -1,25 +1,28 @@
-Fabricator is a library that combines dynamic component management with configuration driven DI.  It is useful when creating a library of components that can have varying implementations.  In addition, Fabricator is geared towards a coding style that uses the Builder pattern.  In using the builder pattern it is easier to use code directly, especially in unit tests, but also provides an established convention to inject dependencies and configurations. 
+Fabricator is a library that combines dynamic component management with configuration driven DI.  It is useful when creating a library of components that can have varying implementations.  In addition, Fabricator is geared towards a coding style that uses the Builder pattern.  In using the builder pattern it is easier to use code directly (not just through configuration), especially in unit tests, but also provides an established convention to inject dependencies and configurations. 
 
-Note the all the examples here assume Guice is used as the DI library.  At the time of this writing Guice is the only DI supported by Fabricator but other may be added with little effort. 
+Note the all the examples here assume Guice is used as the DI library.  At the time of this writing Guice is the only DI supported by Fabricator but others may be added with little effort. 
 
 ## Builder Pattern
 
-Fabricator builds (pun intended) on code that uses the Builder pattern which provides several useful features,
+Fabricator builds (pun intended) on code that uses the Builder pattern.  The builder pattern offers several useful features,
 1.  'Fluent' style object construction
 2.  Default values
 3.  No confusing constructors with lots of arguments.
 4.  Real objects can have final fields
 
+Example of how an object is constructed with DI,
 ```java
-HttpClient client = HttpClientImpl1.builder()
+DbClient client = FooDbClient.builder()
     .withTimeout(1000)
-    .withBaseUrl("http://someservice")
+    .withBaseUrl("protocol://somedb")
     .build();
 ```
 
+Example of how to write a class using the Builder pattern
 
 ```java
-public class FooDbClient {
+@TypeImplementation("foo")
+public class FooDbClient implements DbClient {
      public static final long DEFAULT_READ_TIMEOUT = 1000;
 
      public static class Builder {
@@ -48,18 +51,19 @@ public class FooDbClient {
 }
 ```
 
-'''java
+```java
+@Type("db_client")
 public interface DbClient {
     public Object read(String id);
-    public void write(Object object);
+    public void write(Object obj);
 }
-'''
+```
 
 ## Configuration binding
 Fabricator at its core provides very robust configuration binding.  Each application is expected to have a single core configuration source from which all component configurations are extracted during the binding process.  Fabricator currently supports property based (including Archaius) core configuration as well as JSON based runtime configuration (more details about this later).  Any number of other core configuration types, such as JSON or YAML, may be implemented with little effort.  By default fabricator will bind to properties using the following naming convention,
-${component_id}.${component_type}.  For example, a DbClient named 'foo' will have property prefix: 'foo.db_client.'
+${component_id}.${component_type}.  For example, a DbClient named 'mydb' will have property prefix: 'mydb.db_client.'
 
-Which configuration source to use is specified by installing a Guice module,
+The configuration source to use is specified by installing a Guice module,
 
 ```java
 Guice.createInjector(
@@ -68,7 +72,7 @@ Guice.createInjector(
 )
 ```
 
-To use a simple properties object do,
+To use a simple properties object,
 
 ```java
 Guice.createInjector(
@@ -78,7 +82,7 @@ Guice.createInjector(
 ```
 
 ## Component Manager
-The component manager holds all types created via fabricator and provides lifecycle management for these dynamic object.  When using DI the component manager is injectable and can be used as follows,
+The component manager holds all instances created via fabricator and provides lifecycle management for these objects.  When using DI the component manager is injectable and can be used as follows,
 
 ```java
 public class SomeService {
@@ -105,12 +109,12 @@ To enable a component type to be managed by fabricator install the following Gui
 Guice.createInjector(
     new ComponentModuleBuilder<DbClient>() 
         .manager(SynchronizedComponentManager.class)
-        .implementation(FooDbClient.class)
+        .implementation(FooDbClient.class) // There will be one of these for each implementation
         .build(DbClient.class);
 ```
 
 ## Dependency injection
-Fabricator uses DI in two ways.  The first, defers construction of instances to DI but falls back to newInstance() when not using DI.  The DI framework is expected to inject all existing bindings as well as any JIT bindings for which a default implementation exists.  For many frameworks this may only work for methods annotated with @Inject.
+Fabricator uses DI in two ways.  The first, delegates construction of instances to DI but falls back to newInstance() when not using DI.  The DI framework is expected to inject all existing bindings as well as any JIT bindings for which a default implementation exists.  For many frameworks this may only work for methods annotated with @Inject.
 
 The second use is to link any configuration with static bindings or dynamic resources managed by other component managers.  This is a very powerful feature as it allows policy driven components or components with named dependencies on other types of components to be customized via configuration or using DI bindings without having to modify any library code.
 
@@ -128,15 +132,19 @@ class FooDbClient implements DbClient {
 } 
 ```
 
+Example of Backoff interface,
+
 ```java
+@Type("backoff")
 public interface Backoff {
     long getNextDelay(long attemptCount);
 }
 ```
 
-Concrete backoff instances are expected to be implemented as the builder pattern as well.
+Concrete backoff types are expected to be implemented as the builder pattern as well.
 
 ```java
+@TypeImplementation("fixed")
 public class Fixedbackoff implements Backoff {
     public static class Builder {
         Builder withDelay(long delay) {
@@ -148,6 +156,7 @@ public class Fixedbackoff implements Backoff {
 ```
 
 ```java
+@TypeImplementation("exp")
 public class ExpBackoff implements Backoff {
     public static class Builder {
         Builder withDelay(long delay) {
@@ -161,24 +170,37 @@ public class ExpBackoff implements Backoff {
 } 
 ```
 
-### Embedded object 
-The first case illustrates how a new object may be constructed in place.  
+A backoff object may be injected using one of several mechanisms,
 
+### Embedded object 
+The first case illustrates how a new object may be constructed in place.  There is no DI here.
+
+```java
 foo.db_client.backoff.type=exp
 foo.db_client.backoff.delay=1000
 foo.db_client.backoff.maxDelay=10000
+```
 
 This would be equivalent to writing the code
+```java
 DbClient client = FooDbClient.builder()
     .withBackoff(ExpBackoff.builder() 
         .withDelay(1000)
         .withMaxDelay(10000)
         .build())
     .build();
+```
+
+### Singleton binding
+This is not very useful here since it would mean there is only 1 backoff policy,
+
+```java
+bind(Backoff.class).to(ExpBackoff.class);
+```
 
 ### Named static bindings
 
-```
+```java
 foo.db_client.backoff.default
 ```
 
@@ -188,7 +210,9 @@ bind(Backoff.class).annotatedWith(Names.named("default")).toInstance(ExpBackoff.
         .withMaxDelay(10000)
         .build())
 ```
+
 ### MapBinder
+MapBinder is very similar to named bindings,
 
 ```
 foo.db_client.backoff.default
