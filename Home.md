@@ -4,9 +4,23 @@ Fabricator is geared towards a coding style that uses the Builder pattern.  In u
 
 Note the all the examples here assume Guice is used as the DI library.  At the time of this writing Guice is the only DI supported by Fabricator but others may be added with little effort. 
 
+## Overview
+Before going into more details let's take a look at how objects managed by Fabricator are injected into an application.  Let's assume that we have an abstraction for DbClient with several implementations such as FooDbClient.  Once all the DI bindings are set up an instance of DbClient can be referenced as follows,
+
+```java
+public class SomeService {
+     @Inject
+     public SomeService(ComponentManager<DbClient> dbClientManager) {
+          DbClient dbClient = dbClientManager.get("mydb");
+     }
+}
+```
+
+Under the hood, Fabricator will have bindings for ComponentManager<DbClient> and a core configuration (details on that later).  From the configuration Fabricator will determine which type of DbClient to instantiate.  For example, this may be specified in a configuration file as mydb.db_client.type=foo.  Fabricator will first instantiate the builder class that is part of the FooDbClient class and then bind the configuration using standard naming conventions such as someProperty -> withSomeProperty.  Once complete Fabricator will call the build() method of the Builder to create the actual instance of FooDbClient.
+
 ## Builder Pattern
 
-Fabricator builds on code that uses the Builder pattern.  When binding a configuration to a Builder Fabricator will bind by convention where method withMyProperty will map to a property called 'myProperty'. 
+Fabricator builds on code that uses the Builder pattern.   
 
 The builder pattern offers several useful features,
 1.  'Fluent' style object construction
@@ -60,6 +74,22 @@ public class FooDbClient implements DbClient {
 public interface DbClient {
     public Object read(String id);
     public void write(Object obj);
+}
+```
+
+## Polymorphic types
+Fabricator simplifies configuration of polymorphic types by introducing two annotations, @Type and @TypeImplementation. These correspond to the property naming convention, ${id}.${type}.type=${type_implementation} and help Fabricator determine which type of objects to create.  Note that the annotations provide syntactic sugar and the same information can be supplied by more verbose bindings in a Guice module.
+ 
+ ```java
+@Type("db_client")
+public interface DbClient {
+    ...
+}
+```
+```java
+@TypeImplementation("foo")
+public class FooDbClient implements DbClient {
+    ...
 }
 ```
 
