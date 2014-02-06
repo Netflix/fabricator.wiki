@@ -239,3 +239,8 @@ bindings.addBinding("default").toInstance(ExpBackoff.builder()
 ## Future features
 ### Multiple configuration bindings
 The idea here is to easily allow for an object to be configured using multiple passes of bindings from different configuration sources.  For example, have default configuration applied from prefix 'default.db_client.' and then the read configuration from 'mydb.db_client
+### Configuration interception
+Intercept an object after its configuration is bound but before its build() method is called so that extract checks can be performed. 
+### Documentation
+Generate full configuration documentation with all supported full property names and default values for each implementation type separately 
+### Runtime component management via a UI or REST API
