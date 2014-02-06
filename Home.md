@@ -68,6 +68,8 @@ mydb.db_client.type=foo
 mydb.db_client.readTimeout=1000
 ```
 
+Note that once the type 'foo' has been determined all other properties will map directly to any properties of the FooDbClient.Builder class.  This makes it possible to avoid having a single huge configuration class with confusing and conflicting configuration options because they apply to different implementations. 
+
 The configuration source to use is specified by installing a Guice module,
 
 ```java
