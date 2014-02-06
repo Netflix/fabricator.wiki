@@ -6,7 +6,9 @@ Note the all the examples here assume Guice is used as the DI library.  At the t
 
 ## Builder Pattern
 
-Fabricator builds on code that uses the Builder pattern.  The builder pattern offers several useful features,
+Fabricator builds on code that uses the Builder pattern.  When binding a configuration to a Builder Fabricator will bind by convention where method withMyProperty will map to a property called 'myProperty'. 
+
+The builder pattern offers several useful features,
 1.  'Fluent' style object construction
 2.  Default values
 3.  No confusing constructors with lots of arguments.
